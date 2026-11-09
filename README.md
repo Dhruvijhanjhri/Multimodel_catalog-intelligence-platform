@@ -1,8 +1,8 @@
 # Enterprise Multimodal Catalog Intelligence Platform
 
-An AI-powered catalog intelligence platform for e-commerce that combines computer vision, natural language processing, semantic similarity search, and human-in-the-loop review to improve product catalog quality.
+An AI-powered catalog intelligence platform for e-commerce that combines computer vision, natural language processing, semantic similarity search, machine learning, and human-in-the-loop review to improve product catalog quality.
 
-The platform supports existing catalog analysis, seller product submissions, bulk catalog ingestion, image–text consistency checks, duplicate candidate retrieval, product taxonomy validation, administrative review, and system monitoring.
+The platform supports existing catalog analysis, seller product submissions, bulk catalog ingestion, image-text consistency checks, duplicate candidate retrieval, product taxonomy validation, administrative review, model evaluation, and system monitoring.
 
 ## Overview
 
@@ -10,14 +10,14 @@ E-commerce catalogs contain products from multiple sellers, often with inconsist
 
 The Enterprise Multimodal Catalog Intelligence Platform aims to automate these quality checks while retaining human oversight for products that require additional review.
 
-The system combines multimodal representations, category prediction, similarity search, validation rules, and review workflows to help identify potentially problematic listings.
+The system combines multimodal representations, category prediction, similarity search, validation rules, review workflows, and model evaluation to help identify potentially problematic listings.
 
 ## Key Features
 
 ### 1. AI Product Classification
-Predicts a product category using the project's trained classification model.
+Predicts a product category using the project's trained multimodal classification model.
 
-### 2. Multimodal Image–Text Validation
+### 2. Multimodal Image-Text Validation
 Uses OpenCLIP representations to evaluate the semantic relationship between a product image and its title or description.
 
 ### 3. Similar Product Retrieval
@@ -33,12 +33,24 @@ Allows sellers to analyze product information, view AI predictions and validatio
 Accepts a CSV catalog and associated product images for batch processing. In a verified demonstration run, all 10 submitted products were processed successfully.
 
 ### 7. Human-in-the-Loop Review
-Maintains a review queue for products flagged for issues such as low confidence, image–text mismatch, taxonomy uncertainty, and possible duplication. Administrators can approve or reject flagged items.
+Maintains a review queue for products flagged for issues such as low confidence, image-text mismatch, taxonomy uncertainty, and possible duplication. Administrators can approve or reject flagged items.
 
-### 8. Monitoring Dashboard
+### 8. Intelligence and Monitoring Dashboard
 Displays catalog and embedding counts, prediction and confidence metrics, review activity, ingestion history, and visual summaries such as category distribution and review-queue reasons.
 
-### 9. Automated Testing
+### 9. Model Evaluation Dashboard
+Provides a dedicated dashboard for viewing saved model evaluation reports, including:
+
+- Validation and test accuracy.
+- Macro and weighted precision, recall, and F1-score.
+- Per-category performance metrics.
+- Validation and test confusion matrices.
+- Evaluation run metadata and checkpoint information.
+- Historical evaluation runs.
+
+Evaluation reports are saved as JSON and CSV files, allowing results to be inspected and compared across evaluation runs.
+
+### 10. Automated Testing
 Includes automated tests for prediction API validation, taxonomy validation, decision logic, human feedback, and drift-monitoring components.
 
 ## System Architecture
@@ -84,9 +96,19 @@ Includes automated tests for prediction API validation, taxonomy validation, dec
                  v
     Metrics | Ingestion History | Charts
     Drift Status | Human Feedback Quality
+                 |
+                 v
+         Model Evaluation
+                 |
+                 v
+    Validation/Test Metrics
+    Per-Class Metrics | Confusion Matrix
+    Saved Reports | Evaluation History
 ```
 
-The frontend communicates with the FastAPI backend through HTTP requests. The backend coordinates prediction, validation, catalog operations, review workflows, and monitoring endpoints. OpenCLIP provides multimodal representations, while the classification model and FAISS retrieval component support category prediction and similar-product discovery.
+The frontend communicates with the FastAPI backend through HTTP requests. The backend coordinates prediction, validation, catalog operations, review workflows, and monitoring endpoints.
+
+OpenCLIP provides multimodal representations, while the classification model and FAISS retrieval component support category prediction and similar-product discovery.
 
 The project includes PostgreSQL/Supabase integration and SQLite-based review-queue components. The exact storage responsibility depends on the relevant module.
 
@@ -101,14 +123,21 @@ The project includes PostgreSQL/Supabase integration and SQLite-based review-que
 | Data processing | NumPy, Pandas |
 | Similarity search | FAISS |
 | Database integration | PostgreSQL/Supabase and SQLite components |
-| Visualization | Dashboard charts and JavaScript-based visualizations |
-| Testing | Python `unittest`, FastAPI test client |
+| Visualization | Dashboard charts, Chart.js, JavaScript |
+| Testing | Python unittest, pytest, FastAPI test client |
 
 ## Dataset and Taxonomy
 
 The project uses data derived from the **Amazon Berkeley Objects (ABO)** dataset and associated catalog-processing assets.
 
-The verified training-embedding set contained 23,466 records, each represented by a 512-dimensional embedding. At the time of verification, the dashboard also reported 23,466 products and 23,466 embeddings. These are recorded system counts and do not independently establish the number of unique real-world products.
+The verified embedding metadata contained:
+
+- Training embeddings: 23,466 records.
+- Validation embeddings: 5,030 records.
+- Test embeddings: 5,031 records.
+- Embedding dimension: 512.
+
+A small number of records in the original split files did not have corresponding embedding metadata. Evaluation was performed on the available aligned embedding records.
 
 The platform uses six product taxonomy categories:
 
@@ -138,7 +167,7 @@ Product Image + Title + Description
        Category Classification
                   |
                   v
-      Image–Text Consistency Check
+      Image-Text Consistency Check
                   |
                   v
        Taxonomy and Decision Rules
@@ -147,7 +176,7 @@ Product Image + Title + Description
        Prediction and Review Result
 ```
 
-The category prediction, image–text similarity, and review decision serve different purposes. Prediction confidence expresses the model's confidence in its predicted class; it is not the same as independently measured classification accuracy.
+The category prediction, image-text similarity, and review decision serve different purposes. Prediction confidence expresses the model's confidence in its predicted class; it is not the same as independently measured classification accuracy.
 
 ### Similar Product Retrieval
 
@@ -165,6 +194,137 @@ Top-5 Similar Product Candidates
 ```
 
 The retrieval component helps users compare potentially related listings. Similarity scores indicate relative similarity under the retrieval method and should not be interpreted as calibrated probabilities of duplication.
+
+## Model Evaluation
+
+The platform includes a reproducible evaluation pipeline for the trained multimodal classification model.
+
+### Model Architecture
+
+The classification model combines image and text embeddings into a 1,024-dimensional input representation.
+
+```text
+Image Embedding (512)
+          +
+Text Embedding (512)
+          |
+          v
+Concatenated Input (1024)
+          |
+          v
+       Linear
+      1024 -> 512
+          |
+          v
+        ReLU
+       Dropout
+          |
+          v
+       Linear
+       512 -> 256
+          |
+          v
+        ReLU
+       Dropout
+          |
+          v
+       Linear
+       256 -> 128
+          |
+          v
+        ReLU
+          |
+          v
+       Linear
+        128 -> 6
+          |
+          v
+   Predicted Category
+```
+
+### Evaluation Methodology
+
+The evaluation script is:
+
+```powershell
+python scripts/evaluate_model.py models\multimodal_classifier.pt
+```
+
+The evaluation pipeline:
+
+1. Loads the saved classification checkpoint.
+2. Loads the aligned image and text embeddings for validation and test splits.
+3. Validates embedding dimensions and label ranges.
+4. Evaluates the model using inference mode without gradient updates.
+5. Calculates accuracy, precision, recall, and F1-score.
+6. Calculates macro and weighted metrics.
+7. Generates per-category metrics and confusion matrices.
+8. Saves a timestamped evaluation report.
+
+The validation split is used for model validation. The held-out test split is evaluated separately and is not used for model selection in the recorded evaluation protocol.
+
+### Recorded Evaluation Results
+
+<text>Evaluation run: `20261107T060444Z`</text>
+
+<text>Checkpoint: `models/multimodal_classifier.pt`</text>
+
+| Metric | Validation | Test |
+|---|---:|---:|
+| Accuracy | 98.35% | 97.65% |
+| Macro Precision | 97.92% | 97.16% |
+| Macro Recall | 97.92% | 96.84% |
+| Macro F1-score | 97.92% | 96.99% |
+| Weighted Precision | 98.35% | 97.67% |
+| Weighted Recall | 98.35% | 97.65% |
+| Weighted F1-score | 98.35% | 97.65% |
+
+Test evaluation details:
+
+- Correct predictions: 4,913
+- Incorrect predictions: 118
+- Total evaluated samples: 5,031
+
+### Per-Category Test Performance
+
+| Category | Precision | Recall | F1-score | Support |
+|---|---:|---:|---:|---:|
+| Electronics_Accessories | 100.00% | 99.87% | 99.93% | 1,500 |
+| Fashion_Travel | 97.31% | 96.66% | 96.98% | 299 |
+| Footwear | 99.92% | 100.00% | 99.96% | 1,200 |
+| Furniture | 93.52% | 96.76% | 95.11% | 895 |
+| Hardware_HomeImprovement | 97.02% | 95.00% | 96.00% | 240 |
+| Home_Kitchen | 95.19% | 92.75% | 93.96% | 897 |
+
+These values are from the saved evaluation report and describe the recorded evaluation run, not a guarantee of future production performance.
+
+### Evaluation Report Storage
+
+Reports are saved under:
+
+```text
+reports/
+└── model_evaluations/
+    ├── latest.json
+    └── 20261107T060444Z/
+        ├── report.json
+        ├── validation_per_class_metrics.csv
+        ├── test_per_class_metrics.csv
+        ├── validation_confusion_matrix.csv
+        └── test_confusion_matrix.csv
+```
+
+Each new evaluation run generates a timestamped report directory and updates `latest.json`.
+
+### Model Evaluation Dashboard
+
+The Flask frontend provides a dedicated Model Evaluation page:
+
+```text
+http://127.0.0.1:5000/admin/model-evaluation
+```
+
+It displays report metadata, validation/test performance, category-level metrics, charts, confusion matrices, evaluation protocol, and evaluation history.
 
 ## Seller and Administrative Workflows
 
@@ -211,10 +371,20 @@ The FastAPI backend includes the following endpoints.
 | GET | `/human-feedback-quality` | Retrieve human-feedback quality information |
 | GET | `/dashboard-charts` | Retrieve dashboard chart data |
 | GET | `/model-versions` | Retrieve model-version information |
+| GET | `/model-evaluation/latest` | Retrieve the latest saved model evaluation |
+| GET | `/model-evaluation/history` | Retrieve historical evaluation runs |
 | GET | `/` | Root endpoint |
 
+The Flask frontend provides the following dashboard routes:
 
-**Note:** Confirm HTTP methods and any additional request parameters against the current FastAPI implementation or its interactive API documentation before relying on this table as a complete API specification.
+| Route | Purpose |
+|---|---|
+| `/admin` | Main administrative dashboard |
+| `/admin/monitoring` | Intelligence and monitoring dashboard |
+| `/admin/model-evaluation` | Model evaluation dashboard |
+| `/seller` | Seller workspace |
+
+The exact request parameters and response schemas are available through the FastAPI implementation and its interactive API documentation.
 
 ## Local Setup
 
@@ -255,9 +425,25 @@ http://127.0.0.1:5000
 
 Keep both services running while testing the integrated application.
 
+### Run Model Evaluation
+
+From the project root:
+
+```powershell
+python scripts/evaluate_model.py models\multimodal_classifier.pt
+```
+
+The generated reports are stored in:
+
+```text
+reports\model_evaluations\
+```
+
 ### Configuration
 
-Configure any required database credentials, model paths, dataset locations, and environment variables according to the project's existing configuration. Do not commit secrets, passwords, API keys, or database credentials to version control.
+Configure any required database credentials, model paths, dataset locations, and environment variables according to the project's existing configuration.
+
+Do not commit secrets, passwords, API keys, or database credentials to version control.
 
 ## Testing and Demonstration Results
 
@@ -273,15 +459,27 @@ The following workflows have been verified through manual functional checks and 
 | Admin rejection | Rejection succeeded and item disappeared from the pending queue after refresh |
 | Admin approval | Approval succeeded and item disappeared from the pending queue after refresh |
 | Monitoring dashboard | Metrics, ingestion history, and charts were visible |
-| Automated test suite | 37 tests passed across five test modules |
+| Model evaluation dashboard | Saved evaluation metrics, charts, confusion matrices, and history displayed |
+| Python syntax validation | Evaluation, API, and frontend Python files compiled successfully |
+| Prediction API regression tests | 18 tests passed |
 
-Automated tests were run using:
+An earlier full test run reported 37 tests passing across five test modules.
+
+The focused prediction API regression tests were run using:
+
+```powershell
+python -m pytest tests/test_predict_api.py -q
+```
+
+Result: **18 passed**.
+
+The earlier full test suite was run using:
 
 ```powershell
 python -m unittest tests.test_decision_engine tests.test_drift_monitoring tests.test_human_feedback tests.test_taxonomy_validator tests.test_predict_api -v
 ```
 
-Result: **37 tests ran, all OK.**
+Result: **37 tests ran, all OK**.
 
 These results establish the tested behavior of the current implementation; they do not establish that every prediction, review decision, or ingestion scenario will be correct.
 
@@ -289,18 +487,22 @@ These results establish the tested behavior of the current implementation; they 
 
 The monitoring dashboard combines configured model metrics with live operational indicators covering catalog volume, predictions, confidence, human reviews, ingestion activity, and data drift.
 
-### Configured Model Metrics
+### Recorded Model Evaluation
 
-| Metric | Configured Value |
+The saved evaluation run reported:
+
+| Metric | Value |
 |---|---:|
 | Test Accuracy | 97.65% |
 | Validation Accuracy | 98.35% |
+| Test Macro F1-score | 96.99% |
+| Validation Macro F1-score | 97.92% |
 
-These accuracy values are currently configured in the backend metrics response. They are not calculated dynamically by the dashboard. Their validity should be confirmed against the corresponding model evaluation results before they are used for performance comparisons or production reporting.
+These metrics are generated by the evaluation script and stored in the model evaluation report directory.
 
 ### Operational Monitoring
 
-The dashboard tracks the following indicators:
+The monitoring dashboard has displayed the following recorded system snapshot:
 
 | Metric | Observed Value |
 |---|---:|
@@ -318,37 +520,49 @@ The dashboard tracks the following indicators:
 | Failed Ingestion Events | 1 |
 | Ingestion Failure Rate | 12.50% |
 
-*Operational values represent a recorded system snapshot and may change as the catalog and review workflows are used. Prediction confidence is distinct from classification accuracy.*
+Operational values represent a recorded system snapshot and may change as the catalog and review workflows are used. Prediction confidence is distinct from classification accuracy. The observed validated accuracy is based on a limited number of reviewed predictions and should not be treated as a reliable estimate of general model performance.
 
 ### Current Limitations and Improvement Areas
 
-- **Evaluation traceability:** Link reported accuracy metrics to reproducible evaluation runs, datasets, and model versions.
+- **Evaluation traceability:** Continue linking evaluation reports to datasets, model versions, and checkpoint metadata.
 - **Validation coverage:** Expand the set of human-reviewed predictions before drawing conclusions about observed model quality.
 - **Drift monitoring:** Collect sufficient representative observations to support meaningful drift analysis. Current drift indicators may report `INSUFFICIENT_DATA`.
-- **Catalog quality:** Continue improving validation of category assignments, image–text consistency, and duplicate candidates.
+- **Catalog quality:** Continue improving validation of category assignments, image-text consistency, and duplicate candidates.
 - **Data integrity:** Strengthen duplicate-submission prevention and catalog input validation.
 - **Ingestion reliability:** Improve error reporting and monitoring for failed or partially processed batch uploads.
+- **Deployment readiness:** Validate production configuration, service connectivity, data persistence, and model artifact availability.
 
 These improvements prioritize measurable model quality, reliable data processing, and transparent operational monitoring.
 
 ## Project Status
 
-The project has progressed beyond a standalone classification model into an integrated catalog-intelligence application with seller-facing workflows, batch ingestion, administrative review, and monitoring.
+The project currently includes:
 
-The platform integrates product intelligence, seller submissions, batch ingestion, administrative review, and operational monitoring. Ongoing development focuses on data integrity, evaluation traceability, ingestion reliability, and model-quality monitoring.
+- Multimodal product classification and validation.
+- Similarity retrieval and duplicate candidate detection.
+- Seller-facing product analysis and submission.
+- Bulk catalog ingestion.
+- Administrative human-in-the-loop review.
+- Intelligence and monitoring dashboard.
+- Reproducible model evaluation and evaluation dashboard.
+- Saved evaluation reports and evaluation-history endpoints.
+
+The core local application and model evaluation workflows have been implemented and tested.
+
+The next major phase is deployment readiness, including production configuration, database connectivity, model artifact management, security, and end-to-end testing.
 
 ## Future Work
 
 Planned areas for continued development include:
 
-- Stronger catalog input validation and duplicate prevention
-- More robust bulk-ingestion error handling and reporting
-- Better coverage of taxonomy and image–text validation edge cases
-- Improved human-feedback quality measurement
-- Evidence-based drift and model-quality evaluation
-- Broader automated integration tests
-- Improved documentation of model evaluation methodology
-- Deployment and operational-readiness improvements, where appropriate
+- Stronger catalog input validation and duplicate prevention.
+- More robust bulk-ingestion error handling and reporting.
+- Better coverage of taxonomy and image-text validation edge cases.
+- Improved human-feedback quality measurement.
+- Evidence-based drift and model-quality evaluation.
+- Broader automated integration tests.
+- Production deployment and operational monitoring.
+- Performance and reliability testing under realistic workloads.
 
 The priority is to improve the reliability and verifiability of the existing workflows before expanding the feature set.
 

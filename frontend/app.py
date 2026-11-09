@@ -159,5 +159,10 @@ def admin_dashboard():
 def admin_monitoring():
     return render_template("admin_monitoring.html")
 
+
+@app.route("/admin/model-evaluation")
+def admin_model_evaluation():
+    return render_template("admin_model_evaluation.html")
+
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

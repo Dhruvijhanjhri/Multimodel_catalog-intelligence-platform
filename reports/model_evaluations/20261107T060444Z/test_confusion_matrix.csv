@@ -1,0 +1,7 @@
+Actual / Predicted,Electronics_Accessories,Fashion_Travel,Footwear,Furniture,Hardware_HomeImprovement,Home_Kitchen
+Electronics_Accessories,1498,0,0,0,0,2
+Fashion_Travel,0,289,0,3,0,7
+Footwear,0,0,1200,0,0,0
+Furniture,0,1,0,866,2,26
+Hardware_HomeImprovement,0,1,0,4,228,7
+Home_Kitchen,0,6,1,53,5,832

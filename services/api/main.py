@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from pathlib import Path
 from datetime import date
 import joblib
+import json
 import numpy as np
 import faiss
 import pandas as pd
@@ -1479,6 +1480,83 @@ def drift_monitoring():
 @app.get("/human-feedback-quality")
 def human_feedback_quality():
     return evaluate_human_feedback_quality()
+
+
+@app.get("/model-evaluation/latest")
+def latest_model_evaluation():
+    report_path = (
+        PROJECT_ROOT
+        / "reports"
+        / "model_evaluations"
+        / "latest.json"
+    )
+
+    if not report_path.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="No model evaluation report is available"
+        )
+
+    try:
+        with open(report_path, "r", encoding="utf-8") as file:
+            return json.load(file)
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Could not read evaluation report: {error}"
+        )
+
+
+@app.get("/model-evaluation/history")
+def model_evaluation_history():
+    report_dir = (
+        PROJECT_ROOT
+        / "reports"
+        / "model_evaluations"
+    )
+
+    if not report_dir.exists():
+        return {"total_runs": 0, "history": []}
+
+    history = []
+
+    for run_dir in sorted(
+        report_dir.iterdir(),
+        reverse=True
+    ):
+        report_path = run_dir / "report.json"
+
+        if not run_dir.is_dir() or not report_path.is_file():
+            continue
+
+        try:
+            with open(report_path, "r", encoding="utf-8") as file:
+                report = json.load(file)
+
+            splits = report.get("splits", {})
+
+            history.append({
+                "report_id": report.get("report_id"),
+                "generated_at": report.get("generated_at"),
+                "checkpoint": report.get("model", {}).get("checkpoint"),
+                "validation_accuracy": splits.get(
+                    "validation", {}
+                ).get("accuracy"),
+                "test_accuracy": splits.get(
+                    "test", {}
+                ).get("accuracy"),
+                "test_macro_f1": splits.get(
+                    "test", {}
+                ).get("macro", {}).get("f1_score")
+            })
+
+        except (OSError, json.JSONDecodeError):
+            continue
+
+    return {
+        "total_runs": len(history),
+        "history": history
+    }
 
 @app.get("/dashboard-charts")
 def dashboard_charts():
