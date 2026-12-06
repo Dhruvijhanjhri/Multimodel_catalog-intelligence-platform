@@ -1,8 +1,8 @@
-from pathlib import Path
+﻿from pathlib import Path
 import numpy as np
-import open_clip
 import torch
 from PIL import Image
+from services.inference.clip_model import clip_model, clip_tokenizer as tokenizer, preprocess, DEVICE
 
 # --------------------------------------------------
 # Paths
@@ -18,28 +18,12 @@ MODEL_VERSION = ACTIVE_MODEL["version"]
 MODEL_PATH = PROJECT_ROOT / ACTIVE_MODEL["artifact_path"]
 
 
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
-
-
 print("-" * 50)
 print("Production Predictor")
 print("-" * 50)
 print("Project :", PROJECT_ROOT)
 print("Device  :", DEVICE)
-
-print("\nLoading OpenCLIP...")
-
-clip_model, _, preprocess = open_clip.create_model_and_transforms(
-    "ViT-B-32",
-    pretrained="laion2b_s34b_b79k"
-)
-
-tokenizer = open_clip.get_tokenizer("ViT-B-32")
-
-clip_model.to(DEVICE)
-clip_model.eval()
-
-print("OpenCLIP Loaded")
+print("Using shared OpenCLIP model")
 
 # --------------------------------------------------
 # Multimodal Classifier
@@ -191,4 +175,3 @@ def image_text_similarity(image_path, title):
     ).item()
 
     return similarity
-

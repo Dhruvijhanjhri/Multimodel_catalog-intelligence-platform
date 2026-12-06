@@ -1,4 +1,4 @@
-# Enterprise Multimodal Catalog Intelligence Platform
+# Multimodal Catalog Intelligence Platform
 
 An AI-powered catalog intelligence platform for e-commerce that combines computer vision, natural language processing, semantic similarity search, machine learning, and human-in-the-loop review to improve product catalog quality.
 

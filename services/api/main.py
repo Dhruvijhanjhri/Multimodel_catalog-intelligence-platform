@@ -1,15 +1,17 @@
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+﻿from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from pydantic import BaseModel
 from pathlib import Path
 from datetime import date
 import joblib
 import json
 import numpy as np
+
+import torch
 import faiss
 import pandas as pd
-import open_clip
-import torch
 from services.inference.predict import predict, MODEL_VERSION
+from services.inference.clip_model import clip_model, clip_tokenizer, DEVICE
+device = DEVICE
 from services.inference.taxonomy_validator import (
     validate_taxonomy,
     determine_taxonomy_status,
@@ -116,21 +118,9 @@ faiss_index = faiss.read_index(str(FAISS_PATH))
 print(f"Loaded {len(metadata_df)} embedding records")
 
 # -----------------------------
-# Load OpenCLIP
+# Reuse shared OpenCLIP model
 # -----------------------------
-device = "cpu"
-
-clip_model, _, _ = open_clip.create_model_and_transforms(
-    "ViT-B-32",
-    pretrained="laion2b_s34b_b79k"
-)
-
-clip_tokenizer = open_clip.get_tokenizer("ViT-B-32")
-
-clip_model.eval()
-clip_model.to(device)
-
-print("OpenCLIP loaded for semantic search")
+print("Using shared OpenCLIP model for semantic search")
 
 # -----------------------------
 # Request schema
