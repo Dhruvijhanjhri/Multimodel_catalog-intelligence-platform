@@ -59,11 +59,12 @@ Includes automated tests for prediction API validation, taxonomy validation, dec
                   Seller / Administrator
                            |
                            v
-              Flask Frontend and Web UI
-           HTML | CSS | Bootstrap | JavaScript
+                 Streamlit Frontend
+              Interactive Application UI
                            |
                            v
-                    FastAPI Backend
+              FastAPI Application (In-Process)
+                HTTPX ASGI Transport
                            |
           +----------------+----------------+
           |                |                |
@@ -106,7 +107,9 @@ Includes automated tests for prediction API validation, taxonomy validation, dec
     Saved Reports | Evaluation History
 ```
 
-The frontend communicates with the FastAPI backend through HTTP requests. The backend coordinates prediction, validation, catalog operations, review workflows, and monitoring endpoints.
+The Streamlit frontend invokes the FastAPI application in-process through HTTPX's ASGI transport. The current application therefore does not require a separately running Uvicorn backend for normal Streamlit use.
+
+The FastAPI application coordinates prediction, validation, catalog operations, review workflows, and monitoring endpoints.
 
 OpenCLIP provides multimodal representations, while the classification model and FAISS retrieval component support category prediction and similar-product discovery.
 
@@ -116,14 +119,15 @@ The project includes PostgreSQL/Supabase integration and SQLite-based review-que
 
 | Component | Technologies |
 |---|---|
-| Frontend | Flask, HTML5, CSS3, Bootstrap 5, JavaScript |
+| Frontend | Streamlit, Python |
 | Backend API | FastAPI, Python |
+| API integration | HTTPX, ASGI Transport |
 | Multimodal representation | OpenCLIP, ViT-B-32 |
 | Machine learning | PyTorch, scikit-learn |
 | Data processing | NumPy, Pandas |
 | Similarity search | FAISS |
 | Database integration | PostgreSQL/Supabase and SQLite components |
-| Visualization | Dashboard charts, Chart.js, JavaScript |
+| Visualization | Streamlit charts and dashboard components |
 | Testing | Python unittest, pytest, FastAPI test client |
 
 ## Dataset and Taxonomy
@@ -318,13 +322,18 @@ Each new evaluation run generates a timestamped report directory and updates `la
 
 ### Model Evaluation Dashboard
 
-The Flask frontend provides a dedicated Model Evaluation page:
+The Streamlit application provides a dedicated Model Evaluation page.
 
-```text
-http://127.0.0.1:5000/admin/model-evaluation
-```
+It displays:
 
-It displays report metadata, validation/test performance, category-level metrics, charts, confusion matrices, evaluation protocol, and evaluation history.
+- Evaluation report metadata.
+- Validation and test performance.
+- Category-level metrics.
+- Performance charts and confusion matrices.
+- Evaluation protocol and historical evaluation runs.
+- Saved evaluation reports.
+
+The page is accessible through the **Model Evaluation** option in the Streamlit sidebar.
 
 ## Seller and Administrative Workflows
 
@@ -375,55 +384,70 @@ The FastAPI backend includes the following endpoints.
 | GET | `/model-evaluation/history` | Retrieve historical evaluation runs |
 | GET | `/` | Root endpoint |
 
-The Flask frontend provides the following dashboard routes:
+The Streamlit frontend provides the following navigation pages:
 
-| Route | Purpose |
+| Page | Purpose |
 |---|---|
-| `/admin` | Main administrative dashboard |
-| `/admin/monitoring` | Intelligence and monitoring dashboard |
-| `/admin/model-evaluation` | Model evaluation dashboard |
-| `/seller` | Seller workspace |
+| Home | Platform overview and capabilities |
+| Seller Portal | Seller workspace and product submission |
+| Product Intelligence | AI-powered product analysis and validation |
+| My Products | View submitted products and review status |
+| Bulk Catalog Upload | Upload and process catalog data |
+| Admin Dashboard | Administrative metrics and overview |
+| Review Queue | Human review and product decisions |
+| Ingestion History | Catalog ingestion records |
+| Monitoring | Platform and model monitoring |
+| Model Evaluation | Model evaluation reports and performance metrics |
 
-The exact request parameters and response schemas are available through the FastAPI implementation and its interactive API documentation.
+The exact request parameters and response schemas for the FastAPI endpoints are available through the FastAPI implementation and its interactive API documentation.
 
 ## Local Setup
 
 ### Prerequisites
 
-- Python and a compatible virtual environment
+- Python 3.12
 - Git
-- Project dependencies installed from the repository's dependency files
-- Required dataset files, embeddings, model artifacts, and database configuration
+- Project dependencies
+- Required model and embedding artifacts
+- PostgreSQL/Supabase database configuration
 
-### Start the Backend
+### Install Dependencies
 
-From the project root, activate the project's virtual environment and run:
-
-```powershell
-uvicorn services.api.main:app --host 127.0.0.1 --port 8001
-```
-
-Backend health check:
-
-```text
-http://127.0.0.1:8001/health
-```
-
-### Start the Frontend
-
-Open a separate terminal from the project root, activate the same virtual environment, and run:
+From the project root, create and activate a virtual environment:
 
 ```powershell
-python frontend/app.py
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 ```
 
-Frontend:
+Install the application dependencies:
+
+```powershell
+python -m pip install --upgrade pip
+pip install -r frontend/requirements.txt
+```
+
+### Configuration
+
+Configure the database connection using the `DATABASE_URL` environment variable.
+
+For local development, place the required configuration in a root-level `.env` file. Do not commit database credentials, passwords, API keys, or other secrets to version control.
+
+### Start the Application
+
+From the project root, activate the virtual environment and run:
+
+```powershell
+streamlit run frontend/streamlit_app.py
+```
+
+Open the application at:
 
 ```text
-http://127.0.0.1:5000
+http://localhost:8501
 ```
 
-Keep both services running while testing the integrated application.
+The Streamlit application invokes the FastAPI application in-process using HTTPX ASGI transport. A separate Uvicorn process is not required for normal application usage.
 
 ### Run Model Evaluation
 
@@ -433,17 +457,36 @@ From the project root:
 python scripts/evaluate_model.py models\multimodal_classifier.pt
 ```
 
-The generated reports are stored in:
+Generated evaluation reports are stored in:
 
 ```text
 reports\model_evaluations\
 ```
 
-### Configuration
+## Deployment
 
-Configure any required database credentials, model paths, dataset locations, and environment variables according to the project's existing configuration.
+The application is intended for deployment using Streamlit Community Cloud.
 
-Do not commit secrets, passwords, API keys, or database credentials to version control.
+### Streamlit Community Cloud Configuration
+
+| Setting | Value |
+|---|---|
+| Repository | `Dhruvijhanjhri/Multimodel_catalog-intelligence-platform` |
+| Branch | `main` |
+| Main file path | `frontend/streamlit_app.py` |
+| Dependencies | `frontend/requirements.txt` |
+
+Configure the database connection in the Streamlit Cloud application secrets:
+
+```toml
+DATABASE_URL = "your_database_connection_string"
+```
+
+Keep credentials in Streamlit secrets rather than committing them to the repository.
+
+The required model and embedding artifacts must also be available in the deployed repository or through a configured artifact-storage location. The current repository setup includes the required artifacts.
+
+Deployment should be considered complete only after the public application has been launched and its core workflows have been tested.
 
 ## Testing and Demonstration Results
 
