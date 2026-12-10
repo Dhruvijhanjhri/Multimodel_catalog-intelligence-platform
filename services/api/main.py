@@ -152,10 +152,17 @@ async def predict_endpoint(
     print("Translated Title:", translated_title)
 
     # ---------- Run AI ----------
-    result = predict(
-        image_path=str(image_path),
-        title=translated_title
-    )
+    try:
+        result = predict(
+            image_path=str(image_path),
+            title=translated_title
+        )
+    except Exception as exc:
+        print("Product prediction failed:", exc)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Product prediction failed: {exc}",
+        )
 
     # ---------- Taxonomy Validation ----------
     taxonomy_result = validate_taxonomy(
