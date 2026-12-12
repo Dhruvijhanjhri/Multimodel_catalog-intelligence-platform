@@ -1,11 +1,13 @@
 ﻿import asyncio
 import os
 import sys
+from io import BytesIO
 from pathlib import Path
 
 import httpx
 import pandas as pd
 import streamlit as st
+from PIL import Image, UnidentifiedImageError
 
 # --------------------------------------------------
 # PROJECT CONFIGURATION
@@ -205,6 +207,138 @@ def metric_value(data, *keys, default=0):
 def show_api_result(data):
     if data is not None:
         st.json(data)
+
+
+def display_image(image_source, caption=None, width="stretch"):
+    try:
+        if hasattr(image_source, "getvalue"):
+            image_bytes = image_source.getvalue()
+        elif isinstance(image_source, (str, Path)):
+            image_bytes = Path(image_source).read_bytes()
+        elif isinstance(image_source, bytes):
+            image_bytes = image_source
+        else:
+            st.warning("This image format cannot be previewed.")
+            return False
+
+        with Image.open(BytesIO(image_bytes)) as source:
+            source.load()
+            image = source.convert("RGB")
+
+        st.image(image, caption=caption, width=width)
+        return True
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        st.warning("This image could not be decoded. Please check the file and try again.")
+        return False
+
+
+def _bulk_metric_value(value):
+    if isinstance(value, bool) or value is None:
+        return "N/A"
+    if isinstance(value, int):
+        return f"{value:,}"
+    if isinstance(value, float):
+        return f"{value:g}"
+    return str(value)
+
+
+def display_bulk_upload_summary(summary):
+    if not isinstance(summary, dict):
+        st.error("The bulk upload returned an unexpected response.")
+        return
+
+    if not summary.get("success"):
+        st.error(summary.get("message") or "Bulk upload could not be processed.")
+        return
+
+    batch_id = summary.get("batch_id")
+    if batch_id:
+        st.caption(f"Batch ID: {batch_id}")
+
+    metric_fields = [
+        ("Total Products", "total_products"),
+        ("Processed", "processed_products"),
+        ("Successful", "successful_rows"),
+        ("Failed", "failed_rows"),
+        ("Skipped", "skipped_rows"),
+    ]
+    metric_columns = st.columns(len(metric_fields))
+    for column, (label, field) in zip(metric_columns, metric_fields):
+        column.metric(label, _bulk_metric_value(summary.get(field)))
+
+    successful = summary.get("successful_rows")
+    failed = summary.get("failed_rows")
+    skipped = summary.get("skipped_rows")
+    if (
+        successful == 0
+        and failed == 0
+        and isinstance(skipped, int)
+        and skipped > 0
+    ):
+        st.info(
+            f"All {skipped} products were already in the catalog and were "
+            "skipped as duplicates. No existing catalog records were changed."
+        )
+    elif isinstance(failed, int) and failed > 0:
+        st.warning("Bulk processing completed with product-level failures.")
+    elif isinstance(successful, int) and successful > 0:
+        st.success("Bulk catalog processing completed.")
+
+    results = summary.get("results")
+    if not isinstance(results, list) or not results:
+        st.info("No product-level results were returned.")
+        return
+
+    st.subheader("Product Processing Results")
+    for index, result in enumerate(results, start=1):
+        if not isinstance(result, dict):
+            continue
+
+        product_id = result.get("product_id") or f"Row {index}"
+        if result.get("skipped"):
+            outcome = "Skipped · Duplicate"
+        elif result.get("success"):
+            outcome = "Processed"
+        else:
+            outcome = "Failed"
+
+        with st.expander(f"{product_id} · {outcome}"):
+            st.markdown(f"**Outcome:** {outcome}")
+            message = result.get("message")
+            if message:
+                st.caption(str(message))
+
+            detail_fields = [
+                ("Database Product ID", "database_product_id"),
+                ("Category", "category"),
+                ("Decision", "decision"),
+                ("Confidence", "confidence"),
+                ("Image-title similarity", "image_title_similarity"),
+                ("Duplicate score", "duplicate_score"),
+                ("Mismatch", "mismatch"),
+                ("Taxonomy status", "taxonomy_status"),
+                ("Taxonomy margin", "taxonomy_margin"),
+            ]
+            available_details = [
+                (label, result[field])
+                for label, field in detail_fields
+                if field in result and result[field] is not None
+            ]
+            for start in range(0, len(available_details), 3):
+                columns = st.columns(min(3, len(available_details) - start))
+                for column, (label, value) in zip(
+                    columns, available_details[start:start + 3]
+                ):
+                    if label in ("Confidence", "Image-title similarity", "Duplicate score", "Taxonomy margin") and isinstance(value, (int, float)) and not isinstance(value, bool):
+                        value = f"{value:.2%}"
+                    column.metric(label, str(value))
+
+            review_reasons = result.get("review_reasons")
+            if isinstance(review_reasons, list) and review_reasons:
+                st.caption("Review reasons: " + ", ".join(map(str, review_reasons)))
+            review_reason = result.get("review_reason")
+            if review_reason:
+                st.caption(f"Review reason: {review_reason}")
 
 
 # --------------------------------------------------
@@ -654,7 +788,7 @@ elif page == "Seller Portal":
         )
 
         if uploaded_image:
-            st.image(
+            display_image(
                 uploaded_image,
                 caption="Product Image Preview",
                 width=280,
@@ -718,6 +852,26 @@ elif page == "Seller Portal":
 
             st.divider()
             st.subheader("AI Analysis Results")
+            analyzed_image_name = result.get("image_name")
+            analyzed_image_path = (
+                PROJECT_ROOT / "uploads" / Path(str(analyzed_image_name)).name
+                if analyzed_image_name
+                else None
+            )
+            if analyzed_image_path and analyzed_image_path.is_file():
+                display_image(
+                    analyzed_image_path,
+                    caption="Image analyzed by the model",
+                    width=280,
+                )
+            elif uploaded_image:
+                display_image(
+                    uploaded_image,
+                    caption="Image analyzed by the model",
+                    width=280,
+                )
+            else:
+                st.info("The analyzed image is not available for preview.")
 
             metric_cols = st.columns(3)
 
@@ -916,6 +1070,18 @@ elif page == "Seller Portal":
 
         if image_files:
             st.caption(f"Images selected: {len(image_files)}")
+            with st.expander(f"Preview uploaded images ({len(image_files)})"):
+                for start in range(0, len(image_files), 3):
+                    image_columns = st.columns(3)
+                    for column, image_file in zip(
+                        image_columns, image_files[start:start + 3]
+                    ):
+                        with column:
+                            display_image(
+                                image_file,
+                                caption=image_file.name,
+                                width="stretch",
+                            )
 
         if st.button(
             "Upload Catalog",
@@ -961,45 +1127,10 @@ elif page == "Seller Portal":
 
                 if response is not None:
                     if response.is_success:
-
-                        summary = response.json()
-
-                        if summary.get("success"):
-                            st.success("Bulk catalog processing completed.")
-
-                            metric_cols = st.columns(4)
-                            metric_cols[0].metric(
-                                "Total Products",
-                                summary.get("total_products", 0),
-                            )
-                            metric_cols[1].metric(
-                                "Successful",
-                                summary.get("successful_rows", 0),
-                            )
-                            metric_cols[2].metric(
-                                "Failed",
-                                summary.get("failed_rows", 0),
-                            )
-                            metric_cols[3].metric(
-                                "Skipped",
-                                summary.get("skipped_rows", 0),
-                            )
-
-                            if summary.get("results"):
-                                st.subheader("Processing Details")
-                                st.dataframe(
-                                    pd.DataFrame(summary["results"]),
-                                    use_container_width=True,
-                                    hide_index=True,
-                                )
-
-                        else:
-                            st.error(
-                                summary.get(
-                                    "message",
-                                    "Bulk upload could not be processed.",
-                                )
-                            )
+                        try:
+                            display_bulk_upload_summary(response.json())
+                        except ValueError:
+                            st.error("The bulk upload returned an invalid response.")
 
                     else:
                         st.error(
@@ -1028,7 +1159,11 @@ elif page == "Product Intelligence":
         )
 
         if uploaded_image:
-            st.image(uploaded_image, caption="Uploaded Product", width=300)
+            display_image(
+                uploaded_image,
+                caption="Uploaded Product",
+                width=300,
+            )
 
         product_title = st.text_input(
             "Product Title",
@@ -1115,6 +1250,26 @@ elif page == "Product Intelligence":
         if result:
             st.divider()
             st.subheader("AI Analysis Results")
+            analyzed_image_name = result.get("image_name")
+            analyzed_image_path = (
+                PROJECT_ROOT / "uploads" / Path(str(analyzed_image_name)).name
+                if analyzed_image_name
+                else None
+            )
+            if analyzed_image_path and analyzed_image_path.is_file():
+                display_image(
+                    analyzed_image_path,
+                    caption="Image analyzed by the model",
+                    width=300,
+                )
+            elif uploaded_image:
+                display_image(
+                    uploaded_image,
+                    caption="Image analyzed by the model",
+                    width=300,
+                )
+            else:
+                st.info("The analyzed image is not available for preview.")
 
             col1, col2, col3 = st.columns(3)
             col1.metric("Predicted Category", str(result.get("category", "N/A")))
@@ -1192,7 +1347,7 @@ elif page == "Product Intelligence":
                                 None,
                             )
                             if image_path:
-                                st.image(str(image_path), use_container_width=True)
+                                display_image(image_path, width="stretch")
                             else:
                                 st.info("Product image unavailable.")
                             st.markdown(f"**{item.get('title', 'Untitled product')}**")
@@ -1345,6 +1500,18 @@ elif page == "Bulk Catalog Upload":
         st.write(f"File size: {catalog_file.size:,} bytes")
     if image_files:
         st.caption(f"Images selected: {len(image_files)}")
+        with st.expander(f"Preview uploaded images ({len(image_files)})"):
+            for start in range(0, len(image_files), 3):
+                image_columns = st.columns(3)
+                for column, image_file in zip(
+                    image_columns, image_files[start:start + 3]
+                ):
+                    with column:
+                        display_image(
+                            image_file,
+                            caption=image_file.name,
+                            width="stretch",
+                        )
 
     if st.button("Upload Catalog", type="primary"):
         if catalog_file is None:
@@ -1381,8 +1548,10 @@ elif page == "Bulk Catalog Upload":
 
             if response is not None:
                 if response.is_success:
-                    st.success("Bulk upload request completed.")
-                    show_api_result(response.json())
+                    try:
+                        display_bulk_upload_summary(response.json())
+                    except ValueError:
+                        st.error("The bulk upload returned an invalid response.")
                 else:
                     st.error(
                         f"Upload failed ({response.status_code}): "

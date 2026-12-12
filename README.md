@@ -465,7 +465,13 @@ reports\model_evaluations\
 
 ## Deployment
 
-The application is intended for deployment using Streamlit Community Cloud.
+The application is publicly deployed using Streamlit Community Cloud.
+
+### Live Application
+
+**Application URL:** https://multimodal-catalog-intelligence.streamlit.app/
+
+The deployed application provides access to the multimodal product intelligence platform without requiring the user's local machine to remain running.
 
 ### Streamlit Community Cloud Configuration
 
@@ -475,18 +481,14 @@ The application is intended for deployment using Streamlit Community Cloud.
 | Branch | `main` |
 | Main file path | `frontend/streamlit_app.py` |
 | Dependencies | `frontend/requirements.txt` |
+| Python version | 3.12 |
+
+### Environment Configuration
 
 Configure the database connection in the Streamlit Cloud application secrets:
 
 ```toml
 DATABASE_URL = "your_database_connection_string"
-```
-
-Keep credentials in Streamlit secrets rather than committing them to the repository.
-
-The required model and embedding artifacts must also be available in the deployed repository or through a configured artifact-storage location. The current repository setup includes the required artifacts.
-
-Deployment should be considered complete only after the public application has been launched and its core workflows have been tested.
 
 ## Testing and Demonstration Results
 
@@ -496,17 +498,19 @@ The following workflows have been verified through manual functional checks and 
 |---|---|
 | Existing catalog analysis | Product prediction and similar-product retrieval worked |
 | Seller AI analysis | Product category and validation results displayed |
-| Seller product submission | Success message displayed and product returned by the API |
-| Seller product listing | Submitted products displayed correctly in the seller product list |
-| Bulk catalog ingestion | 10 of 10 products processed in the demonstration batch |
-| Admin rejection | Rejection succeeded and item disappeared from the pending queue after refresh |
-| Admin approval | Approval succeeded and item disappeared from the pending queue after refresh |
-| Monitoring dashboard | Metrics, ingestion history, and charts were visible |
-| Model evaluation dashboard | Saved evaluation metrics, charts, confusion matrices, and history displayed |
-| Python syntax validation | Evaluation, API, and frontend Python files compiled successfully |
-| Prediction API regression tests | 18 tests passed |
-
-An earlier full test run reported 37 tests passing across five test modules.
+| Seller product submission | Product successfully saved and returned by the API |
+| Seller product listing | Submitted products displayed correctly |
+| Bulk catalog ingestion | 10 of 10 products processed in an earlier demonstration |
+| Duplicate ingestion handling | 10 existing products correctly skipped in a subsequent duplicate-upload test |
+| Bulk upload interface | Summary metrics and individual product outcomes displayed correctly |
+| Image previews | Uploaded and analyzed product images displayed correctly in local testing |
+| Similar-product thumbnails | Validated image thumbnails displayed correctly |
+| Admin approval and rejection | Both review actions worked correctly |
+| Monitoring dashboard | Metrics, ingestion history, and charts displayed |
+| Model evaluation dashboard | Evaluation metrics, charts, confusion matrices, and history displayed |
+| Focused prediction API tests | 18 tests passed |
+| Full five-module test suite | 50 tests passed |
+| Git diff validation | `git diff --check` passed |
 
 The focused prediction API regression tests were run using:
 
@@ -516,15 +520,17 @@ python -m pytest tests/test_predict_api.py -q
 
 Result: **18 passed**.
 
-The earlier full test suite was run using:
+The full test suite was run using:
 
 ```powershell
 python -m unittest tests.test_decision_engine tests.test_drift_monitoring tests.test_human_feedback tests.test_taxonomy_validator tests.test_predict_api -v
 ```
 
-Result: **37 tests ran, all OK**.
+Result: **50 tests ran, all OK**.
 
-These results establish the tested behavior of the current implementation; they do not establish that every prediction, review decision, or ingestion scenario will be correct.
+The test runs reported one non-blocking Starlette deprecation warning concerning the use of `httpx` with `starlette.testclient`.
+
+The image-preview and bulk-upload interface improvements were also manually verified locally. These results do not establish that every production scenario will behave correctly.
 
 ## Monitoring and Model Quality
 
@@ -573,7 +579,6 @@ Operational values represent a recorded system snapshot and may change as the ca
 - **Catalog quality:** Continue improving validation of category assignments, image-text consistency, and duplicate candidates.
 - **Data integrity:** Strengthen duplicate-submission prevention and catalog input validation.
 - **Ingestion reliability:** Improve error reporting and monitoring for failed or partially processed batch uploads.
-- **Deployment readiness:** Validate production configuration, service connectivity, data persistence, and model artifact availability.
 
 These improvements prioritize measurable model quality, reliable data processing, and transparent operational monitoring.
 
@@ -590,9 +595,7 @@ The project currently includes:
 - Reproducible model evaluation and evaluation dashboard.
 - Saved evaluation reports and evaluation-history endpoints.
 
-The core local application and model evaluation workflows have been implemented and tested.
-
-The next major phase is deployment readiness, including production configuration, database connectivity, model artifact management, security, and end-to-end testing.
+The core application and model evaluation workflows have been implemented and tested. The application is publicly deployed on Streamlit Community Cloud with Supabase PostgreSQL integration.
 
 ## Future Work
 
@@ -604,7 +607,6 @@ Planned areas for continued development include:
 - Improved human-feedback quality measurement.
 - Evidence-based drift and model-quality evaluation.
 - Broader automated integration tests.
-- Production deployment and operational monitoring.
 - Performance and reliability testing under realistic workloads.
 
 The priority is to improve the reliability and verifiability of the existing workflows before expanding the feature set.
